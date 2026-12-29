@@ -106,9 +106,10 @@ export class GameScene extends BaseScene {
         };
     }
 
-    enter() {
+    enter(params = {}) {
         this._elapsed = 0;
-        this._loadLevel(0);
+        const startIndex = typeof params?.levelIndex === "number" ? params.levelIndex : 0;
+        this._loadLevel(startIndex);
         this._continueBtn?.addEventListener("click", this._onContinueClick);
         this._restartBtn?.addEventListener("click", this._onRestartClick);
         this._resumeBtn?.addEventListener("click", this._onResumeClick);
@@ -249,8 +250,10 @@ export class GameScene extends BaseScene {
         if (!this._isComplete && !this._isFailed && this._tempo.syncProgress >= 1) {
             this._isComplete = true;
             this._completeTimer = 0;
+            const score = Math.max(500, Math.round(1500 - this._levelTime * 18));
+            this.game.progress?.markCompleted(this._level, score);
             this._showVictoryModal();
-            this.game.eventBus.emit("level:complete", { level: this._level });
+            this.game.eventBus.emit("level:complete", { level: this._level, score });
         }
 
         if (this._isComplete) {

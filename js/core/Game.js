@@ -6,6 +6,9 @@ import { BootScene } from "../scenes/BootScene.js";
 import { GameScene } from "../scenes/GameScene.js";
 import { HUDManager } from "../ui/HUDManager.js";
 import { AudioManager } from "../systems/AudioManager.js";
+import { ProgressManager } from "../systems/ProgressManager.js";
+import { LEVEL_1 } from "../levels/level1.js";
+import { LEVEL_2 } from "../levels/level2.js";
 
 /**
  * Core game loop, subsystem coordinator, and high-level state manager.
@@ -24,6 +27,7 @@ export class Game {
         this.sceneManager = new SceneManager(this);
         this.hud = new HUDManager(this.eventBus);
         this.audio = new AudioManager(this.eventBus);
+        this.progress = new ProgressManager();
 
         this._isRunning = false;
         this._lastTimestamp = 0;
@@ -40,11 +44,18 @@ export class Game {
         const btnSettings = document.getElementById("btn-settings");
         const btnQuit = document.getElementById("btn-quit");
 
+        const levelSelectModal = document.getElementById("level-select-modal");
+        const btnLevelBack = document.getElementById("btn-level-back");
+
         btnPlay?.addEventListener("click", () => {
             if (mainMenu) mainMenu.hidden = true;
-            this.hud.show();
-            this.sceneManager.switchTo("game");
+            this._renderLevelSelect();
+            if (levelSelectModal) levelSelectModal.hidden = false;
             this.eventBus.emit("menu:play");
+        });
+        btnLevelBack?.addEventListener("click", () => {
+            if (levelSelectModal) levelSelectModal.hidden = true;
+            if (mainMenu) mainMenu.hidden = false;
         });
         btnSettings?.addEventListener("click", () => {
             const settingsModal = document.getElementById("settings-modal");
@@ -74,6 +85,47 @@ export class Game {
         };
         bindToggle(toggleSfx, "audio:sfx");
         bindToggle(toggleMusic, "audio:music");
+    }
+
+    _renderLevelSelect() {
+        const listEl = document.getElementById("level-list");
+        const levelSelectModal = document.getElementById("level-select-modal");
+        if (!listEl) return;
+
+        const levels = [LEVEL_1, LEVEL_2];
+        listEl.innerHTML = "";
+
+        levels.forEach((lvl, index) => {
+            const unlocked = this.progress.isUnlocked(lvl.level);
+            const completed = this.progress.isCompleted(lvl.level);
+            const best = this.progress.getBestScore(lvl.level);
+
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "level-item";
+            btn.disabled = !unlocked;
+
+            const badgeText = !unlocked ? "Locked" : completed ? `Best ${best}` : "Open";
+            const badgeClass = completed ? "level-badge is-done" : "level-badge";
+
+            btn.innerHTML = `
+                <div class="level-item-info">
+                    <span class="level-item-title">Level ${lvl.level}: ${lvl.title}</span>
+                    <span class="level-item-sub">Target ${lvl.targetBpm} BPM</span>
+                </div>
+                <span class="${badgeClass}">${badgeText}</span>
+            `;
+
+            if (unlocked) {
+                btn.addEventListener("click", () => {
+                    if (levelSelectModal) levelSelectModal.hidden = true;
+                    this.hud.show();
+                    this.sceneManager.switchTo("game", { levelIndex: index });
+                });
+            }
+
+            listEl.appendChild(btn);
+        });
     }
 
     _registerScenes() {
