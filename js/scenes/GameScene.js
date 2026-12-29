@@ -3,6 +3,7 @@ import { TwoNodePendulum } from "../entities/TwoNodePendulum.js";
 import { MovingPlatform } from "../entities/MovingPlatform.js";
 import { EscapementMechanism } from "../entities/EscapementMechanism.js";
 import { GearTrain } from "../entities/GearTrain.js";
+import { MainspringHazard } from "../entities/MainspringHazard.js";
 import { TempoSystem } from "../systems/TempoSystem.js";
 import { LEVEL_1 } from "../levels/level1.js";
 
@@ -45,6 +46,10 @@ export class GameScene extends BaseScene {
         this._levelTime = 0;
         this._ringAngles = [0, 0];
         this._ringVelocities = [0, 0];
+        this._hazards = [
+            new MainspringHazard({ x: 545, y: 295, radius: 34, cycleSeconds: 5.5, phaseOffset: 0 }),
+            new MainspringHazard({ x: 735, y: 365, radius: 34, cycleSeconds: 5.5, phaseOffset: 2.75 }),
+        ];
         this._unsubInput = [];
 
         this._victoryModal = document.getElementById("victory-modal");
@@ -128,6 +133,13 @@ export class GameScene extends BaseScene {
         if (this._levelConfig.puzzleRings) {
             this._updateCoupledRings(dt);
         }
+        if (this._levelConfig.hazards && !this._isComplete) {
+            for (const hazard of this._hazards) {
+                if (hazard.update(dt, this._pendulum)) {
+                    this._tempo.syncProgress = Math.max(0, this._tempo.syncProgress - dt * 0.45);
+                }
+            }
+        }
 
         if (!this._isComplete) {
             this._levelTime += dt;
@@ -165,6 +177,11 @@ export class GameScene extends BaseScene {
         }
         this._gearTrain.render(ctx);
         this._escapement.render(ctx);
+        if (this._levelConfig.hazards) {
+            for (const hazard of this._hazards) {
+                hazard.render(ctx);
+            }
+        }
         this._pendulum.render(ctx);
         this._platform.render(ctx);
         this._drawGuidance(ctx, cx, virtualHeight);

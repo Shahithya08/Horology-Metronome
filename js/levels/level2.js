@@ -10,6 +10,7 @@ export const LEVEL_2 = {
     initialWeight1: 0.28,
     initialWeight2: 0.34,
     puzzleRings: true,
-    objective: "Align the puzzle rings by balancing both weights to 92 BPM",
+    hazards: true,
+    objective: "Align the puzzle rings to 92 BPM while avoiding slipping mainspring coils",
 };
 
