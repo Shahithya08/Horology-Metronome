@@ -284,6 +284,7 @@ export class GameScene extends BaseScene {
 
     _triggerFail(reason) {
         this._isFailed = true;
+        this.game.audio?.playFailure();
         if (this._victoryTitle) this._victoryTitle.textContent = "Synchronization Lost";
         if (this._victoryMessage) this._victoryMessage.textContent = reason;
         if (this._victoryBpm) this._victoryBpm.textContent = `${this._tempo.targetBpm} BPM`;

@@ -5,6 +5,7 @@ import { SceneManager } from "../scenes/SceneManager.js";
 import { BootScene } from "../scenes/BootScene.js";
 import { GameScene } from "../scenes/GameScene.js";
 import { HUDManager } from "../ui/HUDManager.js";
+import { AudioManager } from "../systems/AudioManager.js";
 
 /**
  * Core game loop, subsystem coordinator, and high-level state manager.
@@ -22,6 +23,7 @@ export class Game {
         this.input = new InputManager(this.canvasManager, this.eventBus);
         this.sceneManager = new SceneManager(this);
         this.hud = new HUDManager(this.eventBus);
+        this.audio = new AudioManager(this.eventBus);
 
         this._isRunning = false;
         this._lastTimestamp = 0;
