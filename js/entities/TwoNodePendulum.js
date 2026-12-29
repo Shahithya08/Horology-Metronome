@@ -1,8 +1,13 @@
 import { clamp, distance, lerp } from "../utils/math.js";
 
+const MIN_RATIO = 0.2;
+const MAX_RATIO = 0.9;
+const SNAP_NOTCHES = [0.2, 0.34, 0.48, 0.62, 0.76, 0.9];
+const KEY_SLIDE_SPEED = 0.55; // ratio units per second
+
 /**
  * Animated two-node pendulum mechanism with movable brass weights,
- * connecting rods, and pivot points.
+ * connecting rods, pivot points, snapping, and collision detection.
  */
 export class TwoNodePendulum {
     /**
@@ -18,9 +23,9 @@ export class TwoNodePendulum {
         this.length1 = length1;
         this.length2 = length2;
 
-        // Normalized weight positions along each rod [0.25 .. 0.9]
-        this.weight1Ratio = 0.55;
-        this.weight2Ratio = 0.75;
+        // Normalized weight positions along each rod [MIN_RATIO .. MAX_RATIO]
+        this.weight1Ratio = 0.48;
+        this.weight2Ratio = 0.76;
         this._targetWeight1Ratio = this.weight1Ratio;
         this._targetWeight2Ratio = this.weight2Ratio;
 
@@ -30,9 +35,13 @@ export class TwoNodePendulum {
         this._phase = 0;
         this._currentFreq = 2.1;
 
-        // Interaction state
+        // Interaction & feedback state
+        this._selectedWeight = 1; // 1 | 2
         this._hoveredWeight = null; // 1 | 2 | null
         this._draggingWeight = null; // 1 | 2 | null
+        this._colliding = false;
+        this._snapFlash = 0;
+        this._keysHeld = new Set();
 
         // Computed world positions
         this.node1 = { x: pivotX, y: pivotY + length1 };
@@ -43,23 +52,28 @@ export class TwoNodePendulum {
 
     /**
      * Effective oscillation frequency based on movable weight positions.
-     * Higher weight (smaller ratio) -> faster cadence; lower weight -> slower cadence.
      * @returns {number}
      */
     getTargetFrequency() {
         const avgRatio = (this._targetWeight1Ratio + this._targetWeight2Ratio) * 0.5;
-        return lerp(2.9, 1.45, clamp((avgRatio - 0.25) / 0.65, 0, 1));
+        return lerp(2.9, 1.45, clamp((avgRatio - MIN_RATIO) / (MAX_RATIO - MIN_RATIO), 0, 1));
     }
 
     /**
      * @param {number} dt
      */
     update(dt) {
+        this._handleKeyboardSlide(dt);
+
         // Smoothly interpolate weight positions & frequency
-        const smooth = 1 - Math.exp(-10 * dt);
+        const smooth = 1 - Math.exp(-12 * dt);
         this.weight1Ratio = lerp(this.weight1Ratio, this._targetWeight1Ratio, smooth);
         this.weight2Ratio = lerp(this.weight2Ratio, this._targetWeight2Ratio, smooth);
         this._currentFreq = lerp(this._currentFreq, this.getTargetFrequency(), 1 - Math.exp(-4 * dt));
+
+        if (this._snapFlash > 0) {
+            this._snapFlash = Math.max(0, this._snapFlash - dt * 3);
+        }
 
         this._phase += dt * this._currentFreq;
 
@@ -82,6 +96,53 @@ export class TwoNodePendulum {
 
         this.weight2.x = lerp(this.node1.x, this.node2.x, this.weight2Ratio);
         this.weight2.y = lerp(this.node1.y, this.node2.y, this.weight2Ratio);
+
+        // Collision check between weights near the middle joint
+        const minDist = this.weight1.radius + this.weight2.radius + 6;
+        this._colliding = distance(this.weight1.x, this.weight1.y, this.weight2.x, this.weight2.y) <= minDist;
+    }
+
+    _handleKeyboardSlide(dt) {
+        const moveLeft = this._keysHeld.has("KeyA") || this._keysHeld.has("ArrowLeft");
+        const moveRight = this._keysHeld.has("KeyD") || this._keysHeld.has("ArrowRight");
+        if (!moveLeft && !moveRight) return;
+
+        const dir = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
+        if (dir === 0) return;
+
+        const delta = dir * KEY_SLIDE_SPEED * dt;
+        if (this._selectedWeight === 1) {
+            this._setTargetRatio(1, this._targetWeight1Ratio + delta);
+        } else {
+            this._setTargetRatio(2, this._targetWeight2Ratio + delta);
+        }
+    }
+
+    _setTargetRatio(weightIndex, nextRatio) {
+        const clamped = clamp(nextRatio, MIN_RATIO, MAX_RATIO);
+        // Prevent weight1 and weight2 from colliding across the middle joint
+        if (weightIndex === 1) {
+            const maxAllowed = this._targetWeight2Ratio < 0.3 ? 0.76 : MAX_RATIO;
+            this._targetWeight1Ratio = Math.min(clamped, maxAllowed);
+        } else {
+            const minAllowed = this._targetWeight1Ratio > 0.78 ? 0.34 : MIN_RATIO;
+            this._targetWeight2Ratio = Math.max(clamped, minAllowed);
+        }
+    }
+
+    _snapToNearestNotch(weightIndex) {
+        const current = weightIndex === 1 ? this._targetWeight1Ratio : this._targetWeight2Ratio;
+        let nearest = SNAP_NOTCHES[0];
+        let bestDist = Math.abs(current - nearest);
+        for (const notch of SNAP_NOTCHES) {
+            const d = Math.abs(current - notch);
+            if (d < bestDist) {
+                bestDist = d;
+                nearest = notch;
+            }
+        }
+        this._setTargetRatio(weightIndex, nearest);
+        this._snapFlash = 1;
     }
 
     /**
@@ -90,12 +151,14 @@ export class TwoNodePendulum {
      * @returns {boolean} True if pointer hit a movable weight
      */
     onPointerDown(x, y) {
-        if (distance(x, y, this.weight1.x, this.weight1.y) <= this.weight1.radius + 8) {
+        if (distance(x, y, this.weight1.x, this.weight1.y) <= this.weight1.radius + 10) {
             this._draggingWeight = 1;
+            this._selectedWeight = 1;
             return true;
         }
-        if (distance(x, y, this.weight2.x, this.weight2.y) <= this.weight2.radius + 8) {
+        if (distance(x, y, this.weight2.x, this.weight2.y) <= this.weight2.radius + 10) {
             this._draggingWeight = 2;
+            this._selectedWeight = 2;
             return true;
         }
         return false;
@@ -107,21 +170,19 @@ export class TwoNodePendulum {
      */
     onPointerMove(x, y) {
         if (this._draggingWeight === 1) {
-            this._targetWeight1Ratio = this._projectOntoRod(
-                x, y, this.pivotX, this.pivotY, this.node1.x, this.node1.y
-            );
+            const ratio = this._projectOntoRod(x, y, this.pivotX, this.pivotY, this.node1.x, this.node1.y);
+            this._setTargetRatio(1, ratio);
             return;
         }
         if (this._draggingWeight === 2) {
-            this._targetWeight2Ratio = this._projectOntoRod(
-                x, y, this.node1.x, this.node1.y, this.node2.x, this.node2.y
-            );
+            const ratio = this._projectOntoRod(x, y, this.node1.x, this.node1.y, this.node2.x, this.node2.y);
+            this._setTargetRatio(2, ratio);
             return;
         }
 
-        if (distance(x, y, this.weight1.x, this.weight1.y) <= this.weight1.radius + 8) {
+        if (distance(x, y, this.weight1.x, this.weight1.y) <= this.weight1.radius + 10) {
             this._hoveredWeight = 1;
-        } else if (distance(x, y, this.weight2.x, this.weight2.y) <= this.weight2.radius + 8) {
+        } else if (distance(x, y, this.weight2.x, this.weight2.y) <= this.weight2.radius + 10) {
             this._hoveredWeight = 2;
         } else {
             this._hoveredWeight = null;
@@ -129,7 +190,32 @@ export class TwoNodePendulum {
     }
 
     onPointerUp() {
-        this._draggingWeight = null;
+        if (this._draggingWeight !== null) {
+            this._snapToNearestNotch(this._draggingWeight);
+            this._draggingWeight = null;
+        }
+    }
+
+    /**
+     * @param {string} code
+     */
+    onKeyDown(code) {
+        if (code === "Digit1") this._selectedWeight = 1;
+        if (code === "Digit2") this._selectedWeight = 2;
+        if (code === "Tab" || code === "ArrowUp" || code === "ArrowDown" || code === "KeyW" || code === "KeyS") {
+            this._selectedWeight = this._selectedWeight === 1 ? 2 : 1;
+        }
+        this._keysHeld.add(code);
+    }
+
+    /**
+     * @param {string} code
+     */
+    onKeyUp(code) {
+        this._keysHeld.delete(code);
+        if (code === "KeyA" || code === "KeyD" || code === "ArrowLeft" || code === "ArrowRight") {
+            this._snapToNearestNotch(this._selectedWeight);
+        }
     }
 
     _projectOntoRod(px, py, ax, ay, bx, by) {
@@ -138,7 +224,7 @@ export class TwoNodePendulum {
         const lenSq = dx * dx + dy * dy;
         if (lenSq === 0) return 0.5;
         const t = ((px - ax) * dx + (py - ay) * dy) / lenSq;
-        return clamp(t, 0.25, 0.9);
+        return clamp(t, MIN_RATIO, MAX_RATIO);
     }
 
     /**
@@ -147,15 +233,13 @@ export class TwoNodePendulum {
     render(ctx) {
         ctx.save();
 
-        // Connecting rods
+        // Connecting rods with calibration notches
         this._drawRod(ctx, this.pivotX, this.pivotY, this.node1.x, this.node1.y, 4);
         this._drawRod(ctx, this.node1.x, this.node1.y, this.node2.x, this.node2.y, 3.2);
 
-        // Pivot points (top anchor & middle joint)
+        // Pivot points (top anchor, middle joint, lower terminal bob)
         this._drawPivot(ctx, this.pivotX, this.pivotY, 12, true);
         this._drawPivot(ctx, this.node1.x, this.node1.y, 9, false);
-
-        // Lower terminal bob
         this._drawPivot(ctx, this.node2.x, this.node2.y, 7, false);
 
         // Movable brass weights
@@ -165,7 +249,8 @@ export class TwoNodePendulum {
             this.weight1.y,
             this.weight1.radius,
             this.angle1,
-            this._hoveredWeight === 1 || this._draggingWeight === 1
+            this._hoveredWeight === 1 || this._draggingWeight === 1,
+            this._selectedWeight === 1
         );
         this._drawWeight(
             ctx,
@@ -173,7 +258,8 @@ export class TwoNodePendulum {
             this.weight2.y,
             this.weight2.radius,
             this.angle2,
-            this._hoveredWeight === 2 || this._draggingWeight === 2
+            this._hoveredWeight === 2 || this._draggingWeight === 2,
+            this._selectedWeight === 2
         );
 
         ctx.restore();
@@ -188,15 +274,13 @@ export class TwoNodePendulum {
         ctx.lineTo(x2, y2);
         ctx.stroke();
 
-        // Calibration ticks along the rod
-        const steps = 6;
-        ctx.strokeStyle = "rgba(197, 155, 67, 0.35)";
-        ctx.lineWidth = 1;
+        // Calibration notches
+        ctx.strokeStyle = "rgba(197, 155, 67, 0.42)";
+        ctx.lineWidth = 1.2;
         const angle = Math.atan2(y2 - y1, x2 - x1) + Math.PI * 0.5;
-        const nx = Math.cos(angle) * 5;
-        const ny = Math.sin(angle) * 5;
-        for (let i = 1; i < steps; i++) {
-            const t = i / steps;
+        const nx = Math.cos(angle) * 6;
+        const ny = Math.sin(angle) * 6;
+        for (const t of SNAP_NOTCHES) {
             const tx = lerp(x1, x2, t);
             const ty = lerp(y1, y2, t);
             ctx.beginPath();
@@ -223,13 +307,15 @@ export class TwoNodePendulum {
         }
     }
 
-    _drawWeight(ctx, x, y, radius, angle, isHighlighted) {
+    _drawWeight(ctx, x, y, radius, angle, isHighlighted, isSelected) {
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(-angle);
 
-        if (isHighlighted) {
-            ctx.shadowColor = "rgba(227, 193, 120, 0.65)";
+        if (isHighlighted || (isSelected && this._snapFlash > 0)) {
+            ctx.shadowColor = this._colliding
+                ? "rgba(220, 90, 75, 0.75)"
+                : "rgba(227, 193, 120, 0.7)";
             ctx.shadowBlur = 16;
         }
 
@@ -239,13 +325,26 @@ export class TwoNodePendulum {
         grad.addColorStop(1, "#7d5d1e");
 
         ctx.fillStyle = grad;
-        ctx.strokeStyle = isHighlighted ? "#f5dc9c" : "rgba(244, 239, 230, 0.45)";
-        ctx.lineWidth = isHighlighted ? 2.2 : 1.5;
+        ctx.strokeStyle = this._colliding && isSelected
+            ? "#e06c58"
+            : isHighlighted
+                ? "#f5dc9c"
+                : "rgba(244, 239, 230, 0.45)";
+        ctx.lineWidth = isHighlighted ? 2.4 : 1.5;
 
         ctx.beginPath();
         ctx.arc(0, 0, radius, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+
+        // Selection ring
+        if (isSelected) {
+            ctx.strokeStyle = `rgba(227, 193, 120, ${0.45 + this._snapFlash * 0.5})`;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(0, 0, radius + 5, 0, Math.PI * 2);
+            ctx.stroke();
+        }
 
         // Inner collar ring
         ctx.strokeStyle = "rgba(23, 26, 33, 0.55)";

@@ -34,6 +34,8 @@ export class GameScene extends BaseScene {
             eventBus.on("input:pointerdown", (p) => this._pendulum.onPointerDown(p.x, p.y)),
             eventBus.on("input:pointermove", (p) => this._pendulum.onPointerMove(p.x, p.y)),
             eventBus.on("input:pointerup", () => this._pendulum.onPointerUp()),
+            eventBus.on("input:keydown", (k) => this._pendulum.onKeyDown(k.code)),
+            eventBus.on("input:keyup", (k) => this._pendulum.onKeyUp(k.code)),
         ];
     }
 
