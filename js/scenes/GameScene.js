@@ -1,4 +1,5 @@
 import { BaseScene } from "./BaseScene.js";
+import { TwoNodePendulum } from "../entities/TwoNodePendulum.js";
 
 /**
  * 2D Pocketwatch interior game environment.
@@ -17,10 +18,28 @@ export class GameScene extends BaseScene {
             { x: 878, y: 345, radius: 78, teeth: 14, speed: 0.36, alpha: 0.26, jewel: false },
             { x: 640, y: 495, radius: 142, teeth: 26, speed: 0.16, alpha: 0.18, jewel: true },
         ];
+        this._pendulum = new TwoNodePendulum({
+            pivotX: 640,
+            pivotY: 130,
+            length1: 155,
+            length2: 155,
+        });
+        this._unsubInput = [];
     }
 
     enter() {
         this._elapsed = 0;
+        const { eventBus } = this.game;
+        this._unsubInput = [
+            eventBus.on("input:pointerdown", (p) => this._pendulum.onPointerDown(p.x, p.y)),
+            eventBus.on("input:pointermove", (p) => this._pendulum.onPointerMove(p.x, p.y)),
+            eventBus.on("input:pointerup", () => this._pendulum.onPointerUp()),
+        ];
+    }
+
+    exit() {
+        for (const unsub of this._unsubInput) unsub();
+        this._unsubInput = [];
     }
 
     /**
@@ -28,6 +47,7 @@ export class GameScene extends BaseScene {
      */
     update(dt) {
         this._elapsed += dt;
+        this._pendulum.update(dt);
     }
 
     /**
@@ -53,7 +73,7 @@ export class GameScene extends BaseScene {
             );
         }
 
-        this._drawPendulum(ctx, cx, 130, 310);
+        this._pendulum.render(ctx);
         this._drawMetallicPlatform(ctx, cx - 280, 535, 560, 22);
     }
 
