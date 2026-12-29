@@ -1,5 +1,6 @@
 import { BaseScene } from "./BaseScene.js";
 import { TwoNodePendulum } from "../entities/TwoNodePendulum.js";
+import { TempoSystem } from "../systems/TempoSystem.js";
 
 /**
  * 2D Pocketwatch interior game environment.
@@ -24,11 +25,14 @@ export class GameScene extends BaseScene {
             length1: 155,
             length2: 155,
         });
+        this._tempo = new TempoSystem(game.eventBus, { targetBpm: 110, toleranceBpm: 5 });
+        this._level = 1;
         this._unsubInput = [];
     }
 
     enter() {
         this._elapsed = 0;
+        this._tempo.reset();
         const { eventBus } = this.game;
         this._unsubInput = [
             eventBus.on("input:pointerdown", (p) => this._pendulum.onPointerDown(p.x, p.y)),
@@ -37,6 +41,12 @@ export class GameScene extends BaseScene {
             eventBus.on("input:keydown", (k) => this._pendulum.onKeyDown(k.code)),
             eventBus.on("input:keyup", (k) => this._pendulum.onKeyUp(k.code)),
         ];
+        eventBus.emit("hud:update", {
+            level: this._level,
+            targetTempo: this._tempo.targetBpm,
+            cadence: this._pendulum.getCurrentBpm(),
+            progress: this._tempo.syncProgress,
+        });
     }
 
     exit() {
@@ -50,6 +60,13 @@ export class GameScene extends BaseScene {
     update(dt) {
         this._elapsed += dt;
         this._pendulum.update(dt);
+        this._tempo.update(dt, this._pendulum.getCurrentBpm());
+
+        this.game.eventBus.emit("hud:update", {
+            targetTempo: this._tempo.targetBpm,
+            cadence: this._tempo.currentBpm,
+            progress: this._tempo.syncProgress,
+        });
     }
 
     /**

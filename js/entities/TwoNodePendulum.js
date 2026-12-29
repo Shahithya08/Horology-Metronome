@@ -33,7 +33,7 @@ export class TwoNodePendulum {
         this.angle1 = 0;
         this.angle2 = 0;
         this._phase = 0;
-        this._currentFreq = 2.1;
+        this._currentBpm = this.getTargetBpm();
 
         // Interaction & feedback state
         this._selectedWeight = 1; // 1 | 2
@@ -51,12 +51,21 @@ export class TwoNodePendulum {
     }
 
     /**
-     * Effective oscillation frequency based on movable weight positions.
+     * Target cadence in BPM based on movable weight positions.
+     * Higher weight (smaller ratio) -> faster BPM; lower weight -> slower BPM.
      * @returns {number}
      */
-    getTargetFrequency() {
+    getTargetBpm() {
         const avgRatio = (this._targetWeight1Ratio + this._targetWeight2Ratio) * 0.5;
-        return lerp(2.9, 1.45, clamp((avgRatio - MIN_RATIO) / (MAX_RATIO - MIN_RATIO), 0, 1));
+        return lerp(160, 60, clamp((avgRatio - MIN_RATIO) / (MAX_RATIO - MIN_RATIO), 0, 1));
+    }
+
+    /**
+     * Current smoothed cadence in BPM.
+     * @returns {number}
+     */
+    getCurrentBpm() {
+        return this._currentBpm;
     }
 
     /**
@@ -65,17 +74,19 @@ export class TwoNodePendulum {
     update(dt) {
         this._handleKeyboardSlide(dt);
 
-        // Smoothly interpolate weight positions & frequency
+        // Smoothly interpolate weight positions & BPM
         const smooth = 1 - Math.exp(-12 * dt);
         this.weight1Ratio = lerp(this.weight1Ratio, this._targetWeight1Ratio, smooth);
         this.weight2Ratio = lerp(this.weight2Ratio, this._targetWeight2Ratio, smooth);
-        this._currentFreq = lerp(this._currentFreq, this.getTargetFrequency(), 1 - Math.exp(-4 * dt));
+        this._currentBpm = lerp(this._currentBpm, this.getTargetBpm(), 1 - Math.exp(-5 * dt));
 
         if (this._snapFlash > 0) {
             this._snapFlash = Math.max(0, this._snapFlash - dt * 3);
         }
 
-        this._phase += dt * this._currentFreq;
+        // One full sine period (2*PI) = 2 beats (left-to-right and right-to-left)
+        const omega = (Math.PI * this._currentBpm) / 60;
+        this._phase += dt * omega;
 
         // Coupled two-node harmonic motion with subtle secondary phase lag
         const amp1 = 0.26;
