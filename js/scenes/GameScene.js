@@ -6,11 +6,14 @@ import { GearTrain } from "../entities/GearTrain.js";
 import { MainspringHazard } from "../entities/MainspringHazard.js";
 import { TempoSystem } from "../systems/TempoSystem.js";
 import { LEVEL_1 } from "../levels/level1.js";
+import { LEVEL_2 } from "../levels/level2.js";
+
+const LEVELS = [LEVEL_1, LEVEL_2];
 
 /**
  * 2D Pocketwatch interior game environment.
  * Renders dark antique casing, detailed interlocking gears, a metallic platform,
- * and an oscillating brass pendulum mechanism.
+ * an escapement-pallet mechanism, and an interactive two-node pendulum.
  */
 export class GameScene extends BaseScene {
     constructor(game) {
@@ -35,7 +38,9 @@ export class GameScene extends BaseScene {
             height: 22,
             range: 180,
         });
-        this._levelConfig = LEVEL_1;
+
+        this._levelIndex = 0;
+        this._levelConfig = LEVELS[this._levelIndex];
         this._tempo = new TempoSystem(game.eventBus, {
             targetBpm: this._levelConfig.targetBpm,
             toleranceBpm: this._levelConfig.toleranceBpm,
@@ -43,6 +48,7 @@ export class GameScene extends BaseScene {
         this._level = this._levelConfig.level;
         this._isComplete = false;
         this._isFailed = false;
+        this._isPaused = false;
         this._completeTimer = 0;
         this._levelTime = 0;
         this._timeRemaining = 0;
@@ -64,6 +70,13 @@ export class GameScene extends BaseScene {
         this._victoryScore = document.getElementById("victory-score");
         this._continueBtn = document.getElementById("btn-continue");
         this._restartBtn = document.getElementById("btn-restart");
+        this._pauseModal = document.getElementById("pause-modal");
+        this._settingsModal = document.getElementById("settings-modal");
+        this._resumeBtn = document.getElementById("btn-resume");
+        this._pauseRestartBtn = document.getElementById("btn-pause-restart");
+        this._pauseSettingsBtn = document.getElementById("btn-pause-settings");
+        this._mainMenuBtn = document.getElementById("btn-main-menu");
+
         this._onRestartClick = () => this._loadLevel(this._levelIndex);
         this._onContinueClick = () => {
             if (this._isFailed) {
@@ -74,6 +87,21 @@ export class GameScene extends BaseScene {
                 this._loadLevel(0);
             }
         };
+        this._onResumeClick = () => this._setPaused(false);
+        this._onPauseRestartClick = () => {
+            this._setPaused(false);
+            this._loadLevel(this._levelIndex);
+        };
+        this._onPauseSettingsClick = () => {
+            if (this._settingsModal) this._settingsModal.hidden = false;
+        };
+        this._onMainMenuClick = () => {
+            this._setPaused(false);
+            this.game.hud.hide();
+            const mainMenu = document.getElementById("main-menu");
+            if (mainMenu) mainMenu.hidden = false;
+            this.game.sceneManager.switchTo("boot");
+        };
     }
 
     enter() {
@@ -81,12 +109,28 @@ export class GameScene extends BaseScene {
         this._loadLevel(0);
         this._continueBtn?.addEventListener("click", this._onContinueClick);
         this._restartBtn?.addEventListener("click", this._onRestartClick);
+        this._resumeBtn?.addEventListener("click", this._onResumeClick);
+        this._pauseRestartBtn?.addEventListener("click", this._onPauseRestartClick);
+        this._pauseSettingsBtn?.addEventListener("click", this._onPauseSettingsClick);
+        this._mainMenuBtn?.addEventListener("click", this._onMainMenuClick);
+
         const { eventBus } = this.game;
         this._unsubInput = [
-            eventBus.on("input:pointerdown", (p) => this._pendulum.onPointerDown(p.x, p.y)),
-            eventBus.on("input:pointermove", (p) => this._pendulum.onPointerMove(p.x, p.y)),
+            eventBus.on("game:pause", () => this._setPaused(!this._isPaused)),
+            eventBus.on("input:pointerdown", (p) => {
+                if (!this._isPaused) this._pendulum.onPointerDown(p.x, p.y);
+            }),
+            eventBus.on("input:pointermove", (p) => {
+                if (!this._isPaused) this._pendulum.onPointerMove(p.x, p.y);
+            }),
             eventBus.on("input:pointerup", () => this._pendulum.onPointerUp()),
-            eventBus.on("input:keydown", (k) => this._pendulum.onKeyDown(k.code)),
+            eventBus.on("input:keydown", (k) => {
+                if (k.code === "Escape") {
+                    this._setPaused(!this._isPaused);
+                } else if (!this._isPaused) {
+                    this._pendulum.onKeyDown(k.code);
+                }
+            }),
             eventBus.on("input:keyup", (k) => this._pendulum.onKeyUp(k.code)),
             eventBus.on("tempo:beat", () => {
                 this._platform.onBeat();
@@ -95,18 +139,26 @@ export class GameScene extends BaseScene {
         ];
     }
 
+    _setPaused(paused) {
+        if (this._isComplete || this._isFailed) return;
+        this._isPaused = paused;
+        if (this._pauseModal) this._pauseModal.hidden = !paused;
+    }
+
     _loadLevel(index) {
         this._levelIndex = index;
         this._levelConfig = LEVELS[this._levelIndex];
         this._level = this._levelConfig.level;
         this._isComplete = false;
         this._isFailed = false;
+        this._isPaused = false;
         this._completeTimer = 0;
         this._levelTime = 0;
         this._timeRemaining = this._levelConfig.timeLimit || 0;
         this._hazardHits = 0;
         this._hazardCooldown = 0;
         if (this._victoryModal) this._victoryModal.hidden = true;
+        if (this._pauseModal) this._pauseModal.hidden = true;
 
         this._tempo.setTargetBpm(this._levelConfig.targetBpm);
         this._tempo.toleranceBpm = this._levelConfig.toleranceBpm;
@@ -130,13 +182,19 @@ export class GameScene extends BaseScene {
         this._unsubInput = [];
         this._continueBtn?.removeEventListener("click", this._onContinueClick);
         this._restartBtn?.removeEventListener("click", this._onRestartClick);
+        this._resumeBtn?.removeEventListener("click", this._onResumeClick);
+        this._pauseRestartBtn?.removeEventListener("click", this._onPauseRestartClick);
+        this._pauseSettingsBtn?.removeEventListener("click", this._onPauseSettingsClick);
+        this._mainMenuBtn?.removeEventListener("click", this._onMainMenuClick);
         if (this._victoryModal) this._victoryModal.hidden = true;
+        if (this._pauseModal) this._pauseModal.hidden = true;
     }
 
     /**
      * @param {number} dt
      */
     update(dt) {
+        if (this._isPaused) return;
         this._elapsed += dt;
         this._pendulum.update(dt);
         this._escapement.update(dt, this._pendulum.angle1);
@@ -168,14 +226,12 @@ export class GameScene extends BaseScene {
         if (!this._isComplete && !this._isFailed) {
             this._levelTime += dt;
 
-            // Shifting target tempo for Level 2
             if (this._levelConfig.tempoShift) {
                 const { bpmA, bpmB, interval } = this._levelConfig.tempoShift;
                 const phase = Math.floor(this._levelTime / interval) % 2;
                 this._tempo.setTargetBpm(phase === 0 ? bpmA : bpmB);
             }
 
-            // Countdown timer
             if (this._levelConfig.timeLimit) {
                 this._timeRemaining = Math.max(0, this._timeRemaining - dt);
                 if (this._timeRemaining <= 0) {
@@ -263,7 +319,6 @@ export class GameScene extends BaseScene {
     }
 
     _updateCoupledRings(dt) {
-        // Inner ring driven by pendulum cadence; outer ring coupled via inverse gear ratio
         const cadenceFactor = this._tempo.currentBpm / this._tempo.targetBpm;
         const targetVel1 = this._tempo.isOnTarget ? 0 : 0.42 * cadenceFactor;
         const targetVel2 = -targetVel1 * 0.75;
@@ -273,7 +328,6 @@ export class GameScene extends BaseScene {
         this._ringVelocities[1] += (targetVel2 - this._ringVelocities[1]) * damp;
 
         if (this._tempo.isOnTarget) {
-            // Smoothly phase-lock both rings to aligned harmonic zero
             this._ringAngles[0] += (0 - this._ringAngles[0]) * damp;
             this._ringAngles[1] += (0 - this._ringAngles[1]) * damp;
         } else {
@@ -319,7 +373,6 @@ export class GameScene extends BaseScene {
 
         const y = virtualHeight - 54;
         if (this._isComplete) {
-            // Expanding golden clockwork victory rings
             const pulse = (this._completeTimer * 0.65) % 1;
             const ringR = 80 + pulse * 260;
             ctx.strokeStyle = `rgba(227, 193, 120, ${(1 - pulse) * 0.45})`;
@@ -350,7 +403,6 @@ export class GameScene extends BaseScene {
     _drawCaseBackground(ctx, width, height, cx, cy) {
         ctx.save();
 
-        // Dark antique interior plate
         const bgGrad = ctx.createRadialGradient(cx, cy, 60, cx, cy, 620);
         bgGrad.addColorStop(0, "#1c2029");
         bgGrad.addColorStop(0.65, "#13161d");
@@ -358,7 +410,6 @@ export class GameScene extends BaseScene {
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, width, height);
 
-        // Outer pocketwatch brass bezel
         ctx.strokeStyle = "rgba(197, 155, 67, 0.35)";
         ctx.lineWidth = 4;
         ctx.beginPath();
@@ -371,7 +422,6 @@ export class GameScene extends BaseScene {
         ctx.arc(cx, cy, 318, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Subtle chapter ticks
         for (let i = 0; i < 60; i++) {
             const angle = (i / 60) * Math.PI * 2;
             const isMajor = i % 5 === 0;
@@ -385,139 +435,6 @@ export class GameScene extends BaseScene {
             ctx.moveTo(cx + Math.cos(angle) * r1, cy + Math.sin(angle) * r1);
             ctx.lineTo(cx + Math.cos(angle) * r2, cy + Math.sin(angle) * r2);
             ctx.stroke();
-        }
-
-        ctx.restore();
-    }
-
-    _drawDetailedGear(ctx, x, y, radius, teeth, rotation, alpha, hasJewel) {
-        const outerR = radius;
-        const innerR = radius * 0.87;
-        const rimR = radius * 0.72;
-        const hubR = radius * 0.24;
-        const step = (Math.PI * 2) / teeth;
-
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(rotation);
-
-        ctx.strokeStyle = `rgba(227, 193, 120, ${alpha})`;
-        ctx.fillStyle = `rgba(197, 155, 67, ${alpha * 0.16})`;
-        ctx.lineWidth = 1.6;
-
-        ctx.beginPath();
-        for (let i = 0; i < teeth; i++) {
-            const a0 = i * step;
-            const a1 = a0 + step * 0.22;
-            const a2 = a0 + step * 0.48;
-            const a3 = a0 + step * 0.7;
-
-            if (i === 0) {
-                ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
-            } else {
-                ctx.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
-            }
-            ctx.lineTo(Math.cos(a1) * outerR, Math.sin(a1) * outerR);
-            ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
-            ctx.lineTo(Math.cos(a3) * innerR, Math.sin(a3) * innerR);
-        }
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Inner rim & spokes
-        ctx.beginPath();
-        ctx.arc(0, 0, rimR, 0, Math.PI * 2);
-        ctx.stroke();
-
-        for (let s = 0; s < 5; s++) {
-            const sa = (s * Math.PI * 2) / 5;
-            ctx.beginPath();
-            ctx.moveTo(Math.cos(sa) * hubR, Math.sin(sa) * hubR);
-            ctx.lineTo(Math.cos(sa) * rimR, Math.sin(sa) * rimR);
-            ctx.stroke();
-        }
-
-        // Hub & optional ruby jewel bearing
-        ctx.beginPath();
-        ctx.arc(0, 0, hubR, 0, Math.PI * 2);
-        ctx.stroke();
-
-        if (hasJewel) {
-            ctx.fillStyle = `rgba(168, 48, 62, ${Math.min(0.65, alpha * 2.2)})`;
-            ctx.beginPath();
-            ctx.arc(0, 0, hubR * 0.45, 0, Math.PI * 2);
-            ctx.fill();
-        }
-
-        ctx.restore();
-    }
-
-    _drawPendulum(ctx, pivotX, pivotY, length) {
-        const swingAngle = Math.sin(this._elapsed * 2.1) * 0.24;
-        const bobX = pivotX + Math.sin(swingAngle) * length;
-        const bobY = pivotY + Math.cos(swingAngle) * length;
-
-        ctx.save();
-
-        // Pivot bridge & jewel
-        ctx.fillStyle = "#232833";
-        ctx.strokeStyle = "rgba(227, 193, 120, 0.55)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(pivotX, pivotY, 12, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Pendulum rod
-        ctx.strokeStyle = "rgba(227, 193, 120, 0.72)";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(pivotX, pivotY);
-        ctx.lineTo(bobX, bobY);
-        ctx.stroke();
-
-        // Brass pendulum bob
-        const bobGrad = ctx.createRadialGradient(bobX - 6, bobY - 6, 4, bobX, bobY, 26);
-        bobGrad.addColorStop(0, "#f0d592");
-        bobGrad.addColorStop(0.6, "#c59b43");
-        bobGrad.addColorStop(1, "#7d5d1e");
-
-        ctx.fillStyle = bobGrad;
-        ctx.strokeStyle = "rgba(244, 239, 230, 0.35)";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(bobX, bobY, 24, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.restore();
-    }
-
-    _drawMetallicPlatform(ctx, x, y, width, height) {
-        ctx.save();
-
-        // Brushed gunmetal body
-        const platGrad = ctx.createLinearGradient(x, y, x, y + height);
-        platGrad.addColorStop(0, "#3a414f");
-        platGrad.addColorStop(0.5, "#252a34");
-        platGrad.addColorStop(1, "#181b22");
-
-        ctx.fillStyle = platGrad;
-        ctx.strokeStyle = "rgba(197, 155, 67, 0.5)";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.roundRect(x, y, width, height, 6);
-        ctx.fill();
-        ctx.stroke();
-
-        // Brass end-cap rivets
-        const rivetY = y + height * 0.5;
-        for (const rx of [x + 14, x + width - 14]) {
-            ctx.fillStyle = "#c59b43";
-            ctx.beginPath();
-            ctx.arc(rx, rivetY, 3.5, 0, Math.PI * 2);
-            ctx.fill();
         }
 
         ctx.restore();

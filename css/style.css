@@ -391,3 +391,51 @@ body {
     grid-template-columns: 1fr 1fr;
     gap: 12px;
 }
+
+/* Settings Panel */
+.settings-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(197, 155, 67, 0.25);
+    border-radius: 8px;
+}
+
+.setting-label {
+    font-family: var(--font-serif);
+    font-size: 0.95rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ivory);
+}
+
+.toggle-btn {
+    appearance: none;
+    min-width: 64px;
+    padding: 6px 14px;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    border-radius: 999px;
+    border: 1px solid rgba(197, 155, 67, 0.35);
+    background: rgba(23, 26, 33, 0.85);
+    color: var(--muted-text);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.toggle-btn.is-on {
+    border-color: var(--brass-light);
+    background: rgba(197, 155, 67, 0.22);
+    color: var(--brass-light);
+}

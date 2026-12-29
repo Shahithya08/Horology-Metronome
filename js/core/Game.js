@@ -44,8 +44,34 @@ export class Game {
             this.sceneManager.switchTo("game");
             this.eventBus.emit("menu:play");
         });
-        btnSettings?.addEventListener("click", () => this.eventBus.emit("menu:settings"));
+        btnSettings?.addEventListener("click", () => {
+            const settingsModal = document.getElementById("settings-modal");
+            if (settingsModal) settingsModal.hidden = false;
+            this.eventBus.emit("menu:settings");
+        });
         btnQuit?.addEventListener("click", () => this.eventBus.emit("menu:quit"));
+
+        // Settings toggles
+        const settingsModal = document.getElementById("settings-modal");
+        const btnSettingsClose = document.getElementById("btn-settings-close");
+        const toggleSfx = document.getElementById("toggle-sfx");
+        const toggleMusic = document.getElementById("toggle-music");
+
+        btnSettingsClose?.addEventListener("click", () => {
+            if (settingsModal) settingsModal.hidden = true;
+        });
+
+        const bindToggle = (btn, eventName) => {
+            btn?.addEventListener("click", () => {
+                const next = !btn.classList.contains("is-on");
+                btn.classList.toggle("is-on", next);
+                btn.textContent = next ? "ON" : "OFF";
+                btn.setAttribute("aria-pressed", String(next));
+                this.eventBus.emit(eventName, { enabled: next });
+            });
+        };
+        bindToggle(toggleSfx, "audio:sfx");
+        bindToggle(toggleMusic, "audio:music");
     }
 
     _registerScenes() {

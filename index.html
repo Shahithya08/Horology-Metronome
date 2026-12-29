@@ -86,6 +86,47 @@
                         </div>
                     </div>
                 </section>
+
+                <section id="pause-modal" class="main-menu" aria-label="Pause Menu" hidden>
+                    <div class="menu-card victory-card">
+                        <p class="menu-eyebrow">Chronometer Halted</p>
+                        <h2 class="menu-title">Paused</h2>
+                        <div class="menu-divider" aria-hidden="true">
+                            <span class="divider-line"></span>
+                            <span class="divider-diamond"></span>
+                            <span class="divider-line"></span>
+                        </div>
+                        <nav class="menu-actions" aria-label="Pause Actions">
+                            <button id="btn-resume" class="menu-btn menu-btn-primary" type="button">Resume</button>
+                            <button id="btn-pause-restart" class="menu-btn" type="button">Restart</button>
+                            <button id="btn-pause-settings" class="menu-btn" type="button">Settings</button>
+                            <button id="btn-main-menu" class="menu-btn" type="button">Main Menu</button>
+                        </nav>
+                    </div>
+                </section>
+
+                <section id="settings-modal" class="main-menu" aria-label="Settings Menu" hidden>
+                    <div class="menu-card victory-card">
+                        <p class="menu-eyebrow">Mechanism Calibration</p>
+                        <h2 class="menu-title">Settings</h2>
+                        <div class="menu-divider" aria-hidden="true">
+                            <span class="divider-line"></span>
+                            <span class="divider-diamond"></span>
+                            <span class="divider-line"></span>
+                        </div>
+                        <div class="settings-list">
+                            <div class="setting-row">
+                                <span class="setting-label">Sound Effects</span>
+                                <button id="toggle-sfx" class="toggle-btn is-on" type="button" aria-pressed="true">ON</button>
+                            </div>
+                            <div class="setting-row">
+                                <span class="setting-label">Music</span>
+                                <button id="toggle-music" class="toggle-btn is-on" type="button" aria-pressed="true">ON</button>
+                            </div>
+                        </div>
+                        <button id="btn-settings-close" class="menu-btn menu-btn-primary" type="button">Back</button>
+                    </div>
+                </section>
             </div>
         </main>
     </div>
