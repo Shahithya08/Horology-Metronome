@@ -26,6 +26,17 @@ export class Game {
 
         this._loop = this._loop.bind(this);
         this._registerScenes();
+        this._bindMenuEvents();
+    }
+
+    _bindMenuEvents() {
+        const btnPlay = document.getElementById("btn-play");
+        const btnSettings = document.getElementById("btn-settings");
+        const btnQuit = document.getElementById("btn-quit");
+
+        btnPlay?.addEventListener("click", () => this.eventBus.emit("menu:play"));
+        btnSettings?.addEventListener("click", () => this.eventBus.emit("menu:settings"));
+        btnQuit?.addEventListener("click", () => this.eventBus.emit("menu:quit"));
     }
 
     _registerScenes() {
