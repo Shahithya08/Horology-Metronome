@@ -345,3 +345,43 @@ body {
     );
     box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5), 0 0 20px rgba(227, 193, 120, 0.25);
 }
+
+/* Victory Modal */
+.victory-card {
+    animation: victoryFadeIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes victoryFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.victory-message {
+    margin: 12px 0 20px;
+    font-size: clamp(0.85rem, 1.6vw, 0.96rem);
+    color: var(--muted-text);
+    line-height: 1.45;
+}
+
+.victory-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 24px;
+}
+
+.victory-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 8px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(197, 155, 67, 0.25);
+    border-radius: 8px;
+}

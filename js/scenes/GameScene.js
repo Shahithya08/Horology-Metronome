@@ -41,17 +41,30 @@ export class GameScene extends BaseScene {
         });
         this._level = this._levelConfig.level;
         this._isComplete = false;
+        this._completeTimer = 0;
+        this._levelTime = 0;
         this._unsubInput = [];
+
+        this._victoryModal = document.getElementById("victory-modal");
+        this._victoryTitle = document.getElementById("victory-title");
+        this._victoryMessage = document.getElementById("victory-message");
+        this._victoryBpm = document.getElementById("victory-bpm");
+        this._victoryTime = document.getElementById("victory-time");
+        this._victoryScore = document.getElementById("victory-score");
+        this._continueBtn = document.getElementById("btn-continue");
+        this._onContinueClick = () => {
+            if (this._levelIndex < LEVELS.length - 1) {
+                this._loadLevel(this._levelIndex + 1);
+            } else {
+                this._loadLevel(0);
+            }
+        };
     }
 
     enter() {
         this._elapsed = 0;
-        this._isComplete = false;
-        this._tempo.reset();
-        this._pendulum.weight1Ratio = this._levelConfig.initialWeight1;
-        this._pendulum.weight2Ratio = this._levelConfig.initialWeight2;
-        this._pendulum._targetWeight1Ratio = this._levelConfig.initialWeight1;
-        this._pendulum._targetWeight2Ratio = this._levelConfig.initialWeight2;
+        this._loadLevel(0);
+        this._continueBtn?.addEventListener("click", this._onContinueClick);
         const { eventBus } = this.game;
         this._unsubInput = [
             eventBus.on("input:pointerdown", (p) => this._pendulum.onPointerDown(p.x, p.y)),
@@ -64,7 +77,27 @@ export class GameScene extends BaseScene {
                 this._escapement.onBeat();
             }),
         ];
-        eventBus.emit("hud:update", {
+    }
+
+    _loadLevel(index) {
+        this._levelIndex = index;
+        this._levelConfig = LEVELS[this._levelIndex];
+        this._level = this._levelConfig.level;
+        this._isComplete = false;
+        this._completeTimer = 0;
+        this._levelTime = 0;
+        if (this._victoryModal) this._victoryModal.hidden = true;
+
+        this._tempo.setTargetBpm(this._levelConfig.targetBpm);
+        this._tempo.toleranceBpm = this._levelConfig.toleranceBpm;
+        this._tempo.reset();
+
+        this._pendulum.weight1Ratio = this._levelConfig.initialWeight1;
+        this._pendulum.weight2Ratio = this._levelConfig.initialWeight2;
+        this._pendulum._targetWeight1Ratio = this._levelConfig.initialWeight1;
+        this._pendulum._targetWeight2Ratio = this._levelConfig.initialWeight2;
+
+        this.game.eventBus.emit("hud:update", {
             level: this._level,
             targetTempo: this._tempo.targetBpm,
             cadence: this._pendulum.getCurrentBpm(),
@@ -75,6 +108,8 @@ export class GameScene extends BaseScene {
     exit() {
         for (const unsub of this._unsubInput) unsub();
         this._unsubInput = [];
+        this._continueBtn?.removeEventListener("click", this._onContinueClick);
+        if (this._victoryModal) this._victoryModal.hidden = true;
     }
 
     /**
@@ -88,9 +123,19 @@ export class GameScene extends BaseScene {
         this._gearTrain.update(dt, this._tempo.currentBpm, this._tempo.isOnTarget);
         this._platform.update(dt, this._tempo.targetBpm, this._tempo.isOnTarget);
 
+        if (!this._isComplete) {
+            this._levelTime += dt;
+        }
+
         if (!this._isComplete && this._tempo.syncProgress >= 1) {
             this._isComplete = true;
+            this._completeTimer = 0;
+            this._showVictoryModal();
             this.game.eventBus.emit("level:complete", { level: this._level });
+        }
+
+        if (this._isComplete) {
+            this._completeTimer += dt;
         }
 
         this.game.eventBus.emit("hud:update", {
@@ -116,6 +161,31 @@ export class GameScene extends BaseScene {
         this._drawGuidance(ctx, cx, virtualHeight);
     }
 
+    _showVictoryModal() {
+        const score = Math.max(500, Math.round(1500 - this._levelTime * 18));
+        if (this._victoryTitle) {
+            this._victoryTitle.textContent = `Level ${this._level} Complete`;
+        }
+        if (this._victoryMessage) {
+            this._victoryMessage.textContent = `${this._levelConfig.title} — Cadence locked at ${this._levelConfig.targetBpm} BPM.`;
+        }
+        if (this._victoryBpm) {
+            this._victoryBpm.textContent = `${this._levelConfig.targetBpm} BPM`;
+        }
+        if (this._victoryTime) {
+            this._victoryTime.textContent = `${this._levelTime.toFixed(1)}s`;
+        }
+        if (this._victoryScore) {
+            this._victoryScore.textContent = score.toLocaleString();
+        }
+        if (this._continueBtn) {
+            this._continueBtn.textContent = this._levelIndex < LEVELS.length - 1 ? "Continue" : "Replay";
+        }
+        if (this._victoryModal) {
+            this._victoryModal.hidden = false;
+        }
+    }
+
     _drawGuidance(ctx, cx, virtualHeight) {
         ctx.save();
         ctx.textAlign = "center";
@@ -123,30 +193,14 @@ export class GameScene extends BaseScene {
 
         const y = virtualHeight - 54;
         if (this._isComplete) {
-            // Clear centered level completion state
-            const cardW = 460;
-            const cardH = 110;
-            const cardX = cx - cardW * 0.5;
-            const cardY = virtualHeight * 0.5 - cardH * 0.5;
-
-            ctx.fillStyle = "rgba(14, 16, 21, 0.92)";
-            ctx.strokeStyle = "#7ee0a8";
-            ctx.lineWidth = 2;
+            // Expanding golden clockwork victory rings
+            const pulse = (this._completeTimer * 0.65) % 1;
+            const ringR = 80 + pulse * 260;
+            ctx.strokeStyle = `rgba(227, 193, 120, ${(1 - pulse) * 0.45})`;
+            ctx.lineWidth = 2.5;
             ctx.beginPath();
-            ctx.roundRect(cardX, cardY, cardW, cardH, 12);
-            ctx.fill();
+            ctx.arc(cx, virtualHeight * 0.5, ringR, 0, Math.PI * 2);
             ctx.stroke();
-
-            ctx.fillStyle = "#7ee0a8";
-            ctx.font = '600 24px Georgia, "Times New Roman", serif';
-            ctx.fillText(`LEVEL ${this._level} COMPLETE`, cx, cardY + 40);
-
-            ctx.fillStyle = "rgba(244, 239, 230, 0.8)";
-            ctx.font = '15px system-ui, -apple-system, "Segoe UI", sans-serif';
-            const sub = this._levelIndex < LEVELS.length - 1
-                ? `${this._levelConfig.title} — Advancing to Level ${this._level + 1}...`
-                : `${this._levelConfig.title} — All Levels Synchronized!`;
-            ctx.fillText(sub, cx, cardY + 76);
         } else if (this._tempo.isOnTarget) {
             ctx.fillStyle = "#7ee0a8";
             ctx.font = '500 16px system-ui, -apple-system, "Segoe UI", sans-serif';
