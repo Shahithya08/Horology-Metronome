@@ -1,5 +1,6 @@
 import { BaseScene } from "./BaseScene.js";
 import { TwoNodePendulum } from "../entities/TwoNodePendulum.js";
+import { MovingPlatform } from "../entities/MovingPlatform.js";
 import { TempoSystem } from "../systems/TempoSystem.js";
 
 /**
@@ -25,6 +26,13 @@ export class GameScene extends BaseScene {
             length1: 155,
             length2: 155,
         });
+        this._platform = new MovingPlatform({
+            centerX: 640,
+            y: 535,
+            width: 220,
+            height: 22,
+            range: 180,
+        });
         this._tempo = new TempoSystem(game.eventBus, { targetBpm: 110, toleranceBpm: 5 });
         this._level = 1;
         this._unsubInput = [];
@@ -40,6 +48,7 @@ export class GameScene extends BaseScene {
             eventBus.on("input:pointerup", () => this._pendulum.onPointerUp()),
             eventBus.on("input:keydown", (k) => this._pendulum.onKeyDown(k.code)),
             eventBus.on("input:keyup", (k) => this._pendulum.onKeyUp(k.code)),
+            eventBus.on("tempo:beat", () => this._platform.onBeat()),
         ];
         eventBus.emit("hud:update", {
             level: this._level,
@@ -61,6 +70,7 @@ export class GameScene extends BaseScene {
         this._elapsed += dt;
         this._pendulum.update(dt);
         this._tempo.update(dt, this._pendulum.getCurrentBpm());
+        this._platform.update(dt, this._tempo.targetBpm, this._tempo.isOnTarget);
 
         this.game.eventBus.emit("hud:update", {
             targetTempo: this._tempo.targetBpm,
@@ -93,7 +103,7 @@ export class GameScene extends BaseScene {
         }
 
         this._pendulum.render(ctx);
-        this._drawMetallicPlatform(ctx, cx - 280, 535, 560, 22);
+        this._platform.render(ctx);
     }
 
     _drawCaseBackground(ctx, width, height, cx, cy) {
