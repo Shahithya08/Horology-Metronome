@@ -2,6 +2,7 @@ import { BaseScene } from "./BaseScene.js";
 import { TwoNodePendulum } from "../entities/TwoNodePendulum.js";
 import { MovingPlatform } from "../entities/MovingPlatform.js";
 import { EscapementMechanism } from "../entities/EscapementMechanism.js";
+import { GearTrain } from "../entities/GearTrain.js";
 import { TempoSystem } from "../systems/TempoSystem.js";
 
 /**
@@ -14,13 +15,7 @@ export class GameScene extends BaseScene {
         super(game);
         this._elapsed = 0;
 
-        this._gears = [
-            { x: 250, y: 220, radius: 118, teeth: 22, speed: 0.22, alpha: 0.24, jewel: true },
-            { x: 422, y: 310, radius: 82, teeth: 15, speed: -0.32, alpha: 0.28, jewel: false },
-            { x: 1030, y: 235, radius: 106, teeth: 20, speed: -0.25, alpha: 0.22, jewel: true },
-            { x: 878, y: 345, radius: 78, teeth: 14, speed: 0.36, alpha: 0.26, jewel: false },
-            { x: 640, y: 495, radius: 142, teeth: 26, speed: 0.16, alpha: 0.18, jewel: true },
-        ];
+        this._gearTrain = new GearTrain();
         this._pendulum = new TwoNodePendulum({
             pivotX: 640,
             pivotY: 130,
@@ -79,6 +74,7 @@ export class GameScene extends BaseScene {
         this._pendulum.update(dt);
         this._escapement.update(dt, this._pendulum.angle1);
         this._tempo.update(dt, this._pendulum.getCurrentBpm());
+        this._gearTrain.update(dt, this._tempo.currentBpm, this._tempo.isOnTarget);
         this._platform.update(dt, this._tempo.targetBpm, this._tempo.isOnTarget);
 
         this.game.eventBus.emit("hud:update", {
@@ -97,20 +93,7 @@ export class GameScene extends BaseScene {
         const cy = virtualHeight * 0.5;
 
         this._drawCaseBackground(ctx, virtualWidth, virtualHeight, cx, cy);
-
-        for (const gear of this._gears) {
-            this._drawDetailedGear(
-                ctx,
-                gear.x,
-                gear.y,
-                gear.radius,
-                gear.teeth,
-                this._elapsed * gear.speed,
-                gear.alpha,
-                gear.jewel
-            );
-        }
-
+        this._gearTrain.render(ctx);
         this._escapement.render(ctx);
         this._pendulum.render(ctx);
         this._platform.render(ctx);
