@@ -174,6 +174,8 @@ export class GameScene extends BaseScene {
         this._pendulum.weight2Ratio = this._levelConfig.initialWeight2;
         this._pendulum._targetWeight1Ratio = this._levelConfig.initialWeight1;
         this._pendulum._targetWeight2Ratio = this._levelConfig.initialWeight2;
+        this._pendulum.reset();
+        this._particles._particles.length = 0;
 
         this.game.eventBus.emit("hud:update", {
             level: this._level,

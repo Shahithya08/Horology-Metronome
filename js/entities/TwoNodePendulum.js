@@ -51,6 +51,20 @@ export class TwoNodePendulum {
     }
 
     /**
+     * Reset pendulum motion and interaction state for clean level restarts.
+     */
+    reset() {
+        this.angle1 = 0;
+        this.angle2 = 0;
+        this._phase = 0;
+        this._draggingWeight = null;
+        this._hoveredWeight = null;
+        this._keysHeld.clear();
+        this._snapFlash = 0;
+        this._currentBpm = this.getTargetBpm();
+    }
+
+    /**
      * Target cadence in BPM based on movable weight positions.
      * Higher weight (smaller ratio) -> faster BPM; lower weight -> slower BPM.
      * @returns {number}
