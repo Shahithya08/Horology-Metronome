@@ -3,6 +3,7 @@ import { EventBus } from "./EventBus.js";
 import { InputManager } from "./InputManager.js";
 import { SceneManager } from "../scenes/SceneManager.js";
 import { BootScene } from "../scenes/BootScene.js";
+import { GameScene } from "../scenes/GameScene.js";
 import { HUDManager } from "../ui/HUDManager.js";
 
 /**
@@ -32,17 +33,24 @@ export class Game {
     }
 
     _bindMenuEvents() {
+        const mainMenu = document.getElementById("main-menu");
         const btnPlay = document.getElementById("btn-play");
         const btnSettings = document.getElementById("btn-settings");
         const btnQuit = document.getElementById("btn-quit");
 
-        btnPlay?.addEventListener("click", () => this.eventBus.emit("menu:play"));
+        btnPlay?.addEventListener("click", () => {
+            if (mainMenu) mainMenu.hidden = true;
+            this.hud.show();
+            this.sceneManager.switchTo("game");
+            this.eventBus.emit("menu:play");
+        });
         btnSettings?.addEventListener("click", () => this.eventBus.emit("menu:settings"));
         btnQuit?.addEventListener("click", () => this.eventBus.emit("menu:quit"));
     }
 
     _registerScenes() {
         this.sceneManager.register("boot", new BootScene(this));
+        this.sceneManager.register("game", new GameScene(this));
     }
 
     /**

@@ -1,0 +1,235 @@
+import { BaseScene } from "./BaseScene.js";
+
+/**
+ * 2D Pocketwatch interior game environment.
+ * Renders dark antique casing, detailed interlocking gears, a metallic platform,
+ * and an oscillating brass pendulum mechanism.
+ */
+export class GameScene extends BaseScene {
+    constructor(game) {
+        super(game);
+        this._elapsed = 0;
+
+        this._gears = [
+            { x: 250, y: 220, radius: 118, teeth: 22, speed: 0.22, alpha: 0.24, jewel: true },
+            { x: 422, y: 310, radius: 82, teeth: 15, speed: -0.32, alpha: 0.28, jewel: false },
+            { x: 1030, y: 235, radius: 106, teeth: 20, speed: -0.25, alpha: 0.22, jewel: true },
+            { x: 878, y: 345, radius: 78, teeth: 14, speed: 0.36, alpha: 0.26, jewel: false },
+            { x: 640, y: 495, radius: 142, teeth: 26, speed: 0.16, alpha: 0.18, jewel: true },
+        ];
+    }
+
+    enter() {
+        this._elapsed = 0;
+    }
+
+    /**
+     * @param {number} dt
+     */
+    update(dt) {
+        this._elapsed += dt;
+    }
+
+    /**
+     * @param {CanvasRenderingContext2D} ctx
+     */
+    render(ctx) {
+        const { virtualWidth, virtualHeight } = this.game.canvasManager;
+        const cx = virtualWidth * 0.5;
+        const cy = virtualHeight * 0.5;
+
+        this._drawCaseBackground(ctx, virtualWidth, virtualHeight, cx, cy);
+
+        for (const gear of this._gears) {
+            this._drawDetailedGear(
+                ctx,
+                gear.x,
+                gear.y,
+                gear.radius,
+                gear.teeth,
+                this._elapsed * gear.speed,
+                gear.alpha,
+                gear.jewel
+            );
+        }
+
+        this._drawPendulum(ctx, cx, 130, 310);
+        this._drawMetallicPlatform(ctx, cx - 280, 535, 560, 22);
+    }
+
+    _drawCaseBackground(ctx, width, height, cx, cy) {
+        ctx.save();
+
+        // Dark antique interior plate
+        const bgGrad = ctx.createRadialGradient(cx, cy, 60, cx, cy, 620);
+        bgGrad.addColorStop(0, "#1c2029");
+        bgGrad.addColorStop(0.65, "#13161d");
+        bgGrad.addColorStop(1, "#0b0d11");
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Outer pocketwatch brass bezel
+        ctx.strokeStyle = "rgba(197, 155, 67, 0.35)";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 335, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(227, 193, 120, 0.16)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 318, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Subtle chapter ticks
+        for (let i = 0; i < 60; i++) {
+            const angle = (i / 60) * Math.PI * 2;
+            const isMajor = i % 5 === 0;
+            const r1 = isMajor ? 305 : 311;
+            const r2 = 318;
+            ctx.strokeStyle = isMajor
+                ? "rgba(227, 193, 120, 0.35)"
+                : "rgba(197, 155, 67, 0.14)";
+            ctx.lineWidth = isMajor ? 2 : 1;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(angle) * r1, cy + Math.sin(angle) * r1);
+            ctx.lineTo(cx + Math.cos(angle) * r2, cy + Math.sin(angle) * r2);
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    }
+
+    _drawDetailedGear(ctx, x, y, radius, teeth, rotation, alpha, hasJewel) {
+        const outerR = radius;
+        const innerR = radius * 0.87;
+        const rimR = radius * 0.72;
+        const hubR = radius * 0.24;
+        const step = (Math.PI * 2) / teeth;
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rotation);
+
+        ctx.strokeStyle = `rgba(227, 193, 120, ${alpha})`;
+        ctx.fillStyle = `rgba(197, 155, 67, ${alpha * 0.16})`;
+        ctx.lineWidth = 1.6;
+
+        ctx.beginPath();
+        for (let i = 0; i < teeth; i++) {
+            const a0 = i * step;
+            const a1 = a0 + step * 0.22;
+            const a2 = a0 + step * 0.48;
+            const a3 = a0 + step * 0.7;
+
+            if (i === 0) {
+                ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+            } else {
+                ctx.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+            }
+            ctx.lineTo(Math.cos(a1) * outerR, Math.sin(a1) * outerR);
+            ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+            ctx.lineTo(Math.cos(a3) * innerR, Math.sin(a3) * innerR);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner rim & spokes
+        ctx.beginPath();
+        ctx.arc(0, 0, rimR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        for (let s = 0; s < 5; s++) {
+            const sa = (s * Math.PI * 2) / 5;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(sa) * hubR, Math.sin(sa) * hubR);
+            ctx.lineTo(Math.cos(sa) * rimR, Math.sin(sa) * rimR);
+            ctx.stroke();
+        }
+
+        // Hub & optional ruby jewel bearing
+        ctx.beginPath();
+        ctx.arc(0, 0, hubR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        if (hasJewel) {
+            ctx.fillStyle = `rgba(168, 48, 62, ${Math.min(0.65, alpha * 2.2)})`;
+            ctx.beginPath();
+            ctx.arc(0, 0, hubR * 0.45, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.restore();
+    }
+
+    _drawPendulum(ctx, pivotX, pivotY, length) {
+        const swingAngle = Math.sin(this._elapsed * 2.1) * 0.24;
+        const bobX = pivotX + Math.sin(swingAngle) * length;
+        const bobY = pivotY + Math.cos(swingAngle) * length;
+
+        ctx.save();
+
+        // Pivot bridge & jewel
+        ctx.fillStyle = "#232833";
+        ctx.strokeStyle = "rgba(227, 193, 120, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(pivotX, pivotY, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Pendulum rod
+        ctx.strokeStyle = "rgba(227, 193, 120, 0.72)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(pivotX, pivotY);
+        ctx.lineTo(bobX, bobY);
+        ctx.stroke();
+
+        // Brass pendulum bob
+        const bobGrad = ctx.createRadialGradient(bobX - 6, bobY - 6, 4, bobX, bobY, 26);
+        bobGrad.addColorStop(0, "#f0d592");
+        bobGrad.addColorStop(0.6, "#c59b43");
+        bobGrad.addColorStop(1, "#7d5d1e");
+
+        ctx.fillStyle = bobGrad;
+        ctx.strokeStyle = "rgba(244, 239, 230, 0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(bobX, bobY, 24, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    _drawMetallicPlatform(ctx, x, y, width, height) {
+        ctx.save();
+
+        // Brushed gunmetal body
+        const platGrad = ctx.createLinearGradient(x, y, x, y + height);
+        platGrad.addColorStop(0, "#3a414f");
+        platGrad.addColorStop(0.5, "#252a34");
+        platGrad.addColorStop(1, "#181b22");
+
+        ctx.fillStyle = platGrad;
+        ctx.strokeStyle = "rgba(197, 155, 67, 0.5)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(x, y, width, height, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // Brass end-cap rivets
+        const rivetY = y + height * 0.5;
+        for (const rx of [x + 14, x + width - 14]) {
+            ctx.fillStyle = "#c59b43";
+            ctx.beginPath();
+            ctx.arc(rx, rivetY, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.restore();
+    }
+}
