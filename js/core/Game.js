@@ -3,6 +3,7 @@ import { EventBus } from "./EventBus.js";
 import { InputManager } from "./InputManager.js";
 import { SceneManager } from "../scenes/SceneManager.js";
 import { BootScene } from "../scenes/BootScene.js";
+import { HUDManager } from "../ui/HUDManager.js";
 
 /**
  * Core game loop, subsystem coordinator, and high-level state manager.
@@ -19,6 +20,7 @@ export class Game {
         this.canvasManager = new CanvasManager(canvas, virtualWidth, virtualHeight);
         this.input = new InputManager(this.canvasManager, this.eventBus);
         this.sceneManager = new SceneManager(this);
+        this.hud = new HUDManager(this.eventBus);
 
         this._isRunning = false;
         this._lastTimestamp = 0;

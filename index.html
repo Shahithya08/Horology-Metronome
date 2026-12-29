@@ -12,12 +12,33 @@
             <canvas id="game-canvas"></canvas>
 
             <div id="ui-overlay" class="ui-overlay">
-                <header class="hud-top">
-                    <div class="brand">
-                        <span class="brand-title">Horology Metronome</span>
+                <header id="in-game-hud" class="hud-top" aria-label="In-Game HUD" hidden>
+                    <div class="hud-group">
+                        <div class="hud-panel">
+                            <span class="hud-label">Level</span>
+                            <span id="hud-level" class="hud-value">01</span>
+                        </div>
+                        <div class="hud-panel">
+                            <span class="hud-label">Target Tempo</span>
+                            <span id="hud-target-tempo" class="hud-value">120 <small>BPM</small></span>
+                        </div>
+                        <div class="hud-panel">
+                            <span class="hud-label">Current Cadence</span>
+                            <span id="hud-cadence" class="hud-value">0 <small>BPM</small></span>
+                        </div>
+                        <div class="hud-panel hud-panel-progress">
+                            <div class="hud-progress-header">
+                                <span class="hud-label">Progress</span>
+                                <span id="hud-progress-text" class="hud-value-sm">0%</span>
+                            </div>
+                            <div class="hud-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                                <div id="hud-progress-fill" class="hud-progress-fill"></div>
+                            </div>
+                        </div>
                     </div>
+
                     <div class="hud-controls">
-                        <button id="btn-pause" class="btn-icon" type="button" aria-label="Pause" hidden>
+                        <button id="btn-pause" class="btn-icon" type="button" aria-label="Pause">
                             &#10074;&#10074;
                         </button>
                     </div>
