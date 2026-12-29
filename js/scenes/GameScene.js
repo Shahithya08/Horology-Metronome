@@ -154,6 +154,9 @@ export class GameScene extends BaseScene {
         const cy = virtualHeight * 0.5;
 
         this._drawCaseBackground(ctx, virtualWidth, virtualHeight, cx, cy);
+        if (this._levelConfig.puzzleRings) {
+            this._drawPuzzleRings(ctx, cx, cy);
+        }
         this._gearTrain.render(ctx);
         this._escapement.render(ctx);
         this._pendulum.render(ctx);
@@ -184,6 +187,36 @@ export class GameScene extends BaseScene {
         if (this._victoryModal) {
             this._victoryModal.hidden = false;
         }
+    }
+
+    _drawPuzzleRings(ctx, cx, cy) {
+        const isLocked = this._tempo.isOnTarget;
+        const ringColor = isLocked
+            ? "rgba(126, 224, 168, 0.48)"
+            : "rgba(197, 155, 67, 0.32)";
+
+        const rings = [
+            { radius: 248, speed: 0.28, segments: 4 },
+            { radius: 274, speed: -0.2, segments: 6 },
+        ];
+
+        ctx.save();
+        for (const ring of rings) {
+            const baseAngle = isLocked ? 0 : this._elapsed * ring.speed;
+            const segArc = (Math.PI * 2) / ring.segments;
+
+            ctx.strokeStyle = ringColor;
+            ctx.lineWidth = isLocked ? 2.6 : 1.8;
+
+            for (let i = 0; i < ring.segments; i++) {
+                const start = baseAngle + i * segArc + 0.08;
+                const end = baseAngle + (i + 1) * segArc - 0.08;
+                ctx.beginPath();
+                ctx.arc(cx, cy, ring.radius, start, end);
+                ctx.stroke();
+            }
+        }
+        ctx.restore();
     }
 
     _drawGuidance(ctx, cx, virtualHeight) {
