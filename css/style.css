@@ -1,0 +1,119 @@
+:root {
+    --bg-primary: #0f1115;
+    --bg-secondary: #171a21;
+    --brass-light: #e3c178;
+    --brass-mid: #c59b43;
+    --brass-dark: #8c6a24;
+    --ivory: #f4efe6;
+    --muted-text: #9aa0a6;
+    --font-serif: "Georgia", "Times New Roman", serif;
+    --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, "Cascadia Code", "Consolas", monospace;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html,
+body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--bg-primary);
+    color: var(--ivory);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    touch-action: none;
+}
+
+#app {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#game-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at center, #1b1f28 0%, var(--bg-primary) 75%);
+}
+
+#game-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.ui-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: clamp(12px, 2.5vw, 24px);
+}
+
+.hud-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.brand-title {
+    font-family: var(--font-serif);
+    font-size: clamp(0.95rem, 2vw, 1.25rem);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--brass-light);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.hud-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+}
+
+.btn-icon {
+    appearance: none;
+    border: 1px solid var(--brass-dark);
+    background: rgba(23, 26, 33, 0.85);
+    color: var(--brass-light);
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    font-size: 0.85rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.2s ease, transform 0.15s ease, background-color 0.2s ease;
+}
+
+.btn-icon:hover {
+    border-color: var(--brass-light);
+    background: rgba(34, 39, 49, 0.95);
+}
+
+.btn-icon:active {
+    transform: scale(0.95);
+}
+
+.btn-icon[hidden] {
+    display: none;
+}

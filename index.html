@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Horology Metronome</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div id="app">
+        <main id="game-container" aria-label="Horology Metronome Game Canvas">
+            <canvas id="game-canvas"></canvas>
+
+            <div id="ui-overlay" class="ui-overlay">
+                <header class="hud-top">
+                    <div class="brand">
+                        <span class="brand-title">Horology Metronome</span>
+                    </div>
+                    <div class="hud-controls">
+                        <button id="btn-pause" class="btn-icon" type="button" aria-label="Pause" hidden>
+                            &#10074;&#10074;
+                        </button>
+                    </div>
+                </header>
+            </div>
+        </main>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>

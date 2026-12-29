@@ -1,0 +1,77 @@
+import { CanvasManager } from "./CanvasManager.js";
+import { EventBus } from "./EventBus.js";
+import { InputManager } from "./InputManager.js";
+import { SceneManager } from "../scenes/SceneManager.js";
+import { BootScene } from "../scenes/BootScene.js";
+
+/**
+ * Core game loop, subsystem coordinator, and high-level state manager.
+ */
+export class Game {
+    /**
+     * @param {Object} options
+     * @param {HTMLCanvasElement} options.canvas
+     * @param {number} [options.virtualWidth=1280]
+     * @param {number} [options.virtualHeight=720]
+     */
+    constructor({ canvas, virtualWidth = 1280, virtualHeight = 720 }) {
+        this.eventBus = new EventBus();
+        this.canvasManager = new CanvasManager(canvas, virtualWidth, virtualHeight);
+        this.input = new InputManager(this.canvasManager, this.eventBus);
+        this.sceneManager = new SceneManager(this);
+
+        this._isRunning = false;
+        this._lastTimestamp = 0;
+        this._rafId = null;
+
+        this._loop = this._loop.bind(this);
+        this._registerScenes();
+    }
+
+    _registerScenes() {
+        this.sceneManager.register("boot", new BootScene(this));
+    }
+
+    /**
+     * Start the game loop and enter the initial scene.
+     */
+    start() {
+        if (this._isRunning) return;
+        this._isRunning = true;
+        this.sceneManager.switchTo("boot");
+        this._lastTimestamp = performance.now();
+        this._rafId = requestAnimationFrame(this._loop);
+    }
+
+    /**
+     * Stop the game loop and clean up resources.
+     */
+    stop() {
+        this._isRunning = false;
+        if (this._rafId !== null) {
+            cancelAnimationFrame(this._rafId);
+            this._rafId = null;
+        }
+        this.input.destroy();
+        this.canvasManager.destroy();
+    }
+
+    /**
+     * Main animation frame loop with clamped delta-time.
+     * @param {number} timestamp
+     */
+    _loop(timestamp) {
+        if (!this._isRunning) return;
+
+        const rawDt = (timestamp - this._lastTimestamp) / 1000;
+        this._lastTimestamp = timestamp;
+        const dt = Math.min(rawDt, 0.05);
+
+        this.sceneManager.update(dt);
+
+        this.canvasManager.beginFrame();
+        this.sceneManager.render(this.canvasManager.ctx);
+
+        this._rafId = requestAnimationFrame(this._loop);
+    }
+}
