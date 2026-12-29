@@ -123,9 +123,30 @@ export class GameScene extends BaseScene {
 
         const y = virtualHeight - 54;
         if (this._isComplete) {
+            // Clear centered level completion state
+            const cardW = 460;
+            const cardH = 110;
+            const cardX = cx - cardW * 0.5;
+            const cardY = virtualHeight * 0.5 - cardH * 0.5;
+
+            ctx.fillStyle = "rgba(14, 16, 21, 0.92)";
+            ctx.strokeStyle = "#7ee0a8";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(cardX, cardY, cardW, cardH, 12);
+            ctx.fill();
+            ctx.stroke();
+
             ctx.fillStyle = "#7ee0a8";
-            ctx.font = '600 22px Georgia, "Times New Roman", serif';
-            ctx.fillText(`LEVEL ${this._level} COMPLETE — ${this._levelConfig.title.toUpperCase()}`, cx, y);
+            ctx.font = '600 24px Georgia, "Times New Roman", serif';
+            ctx.fillText(`LEVEL ${this._level} COMPLETE`, cx, cardY + 40);
+
+            ctx.fillStyle = "rgba(244, 239, 230, 0.8)";
+            ctx.font = '15px system-ui, -apple-system, "Segoe UI", sans-serif';
+            const sub = this._levelIndex < LEVELS.length - 1
+                ? `${this._levelConfig.title} — Advancing to Level ${this._level + 1}...`
+                : `${this._levelConfig.title} — All Levels Synchronized!`;
+            ctx.fillText(sub, cx, cardY + 76);
         } else if (this._tempo.isOnTarget) {
             ctx.fillStyle = "#7ee0a8";
             ctx.font = '500 16px system-ui, -apple-system, "Segoe UI", sans-serif';
