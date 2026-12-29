@@ -4,6 +4,7 @@ import { MovingPlatform } from "../entities/MovingPlatform.js";
 import { EscapementMechanism } from "../entities/EscapementMechanism.js";
 import { GearTrain } from "../entities/GearTrain.js";
 import { TempoSystem } from "../systems/TempoSystem.js";
+import { LEVEL_1 } from "../levels/level1.js";
 
 /**
  * 2D Pocketwatch interior game environment.
@@ -33,14 +34,24 @@ export class GameScene extends BaseScene {
             height: 22,
             range: 180,
         });
-        this._tempo = new TempoSystem(game.eventBus, { targetBpm: 110, toleranceBpm: 5 });
-        this._level = 1;
+        this._levelConfig = LEVEL_1;
+        this._tempo = new TempoSystem(game.eventBus, {
+            targetBpm: this._levelConfig.targetBpm,
+            toleranceBpm: this._levelConfig.toleranceBpm,
+        });
+        this._level = this._levelConfig.level;
+        this._isComplete = false;
         this._unsubInput = [];
     }
 
     enter() {
         this._elapsed = 0;
+        this._isComplete = false;
         this._tempo.reset();
+        this._pendulum.weight1Ratio = this._levelConfig.initialWeight1;
+        this._pendulum.weight2Ratio = this._levelConfig.initialWeight2;
+        this._pendulum._targetWeight1Ratio = this._levelConfig.initialWeight1;
+        this._pendulum._targetWeight2Ratio = this._levelConfig.initialWeight2;
         const { eventBus } = this.game;
         this._unsubInput = [
             eventBus.on("input:pointerdown", (p) => this._pendulum.onPointerDown(p.x, p.y)),
@@ -77,6 +88,11 @@ export class GameScene extends BaseScene {
         this._gearTrain.update(dt, this._tempo.currentBpm, this._tempo.isOnTarget);
         this._platform.update(dt, this._tempo.targetBpm, this._tempo.isOnTarget);
 
+        if (!this._isComplete && this._tempo.syncProgress >= 1) {
+            this._isComplete = true;
+            this.game.eventBus.emit("level:complete", { level: this._level });
+        }
+
         this.game.eventBus.emit("hud:update", {
             targetTempo: this._tempo.targetBpm,
             cadence: this._tempo.currentBpm,
@@ -97,6 +113,34 @@ export class GameScene extends BaseScene {
         this._escapement.render(ctx);
         this._pendulum.render(ctx);
         this._platform.render(ctx);
+        this._drawGuidance(ctx, cx, virtualHeight);
+    }
+
+    _drawGuidance(ctx, cx, virtualHeight) {
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        const y = virtualHeight - 54;
+        if (this._isComplete) {
+            ctx.fillStyle = "#7ee0a8";
+            ctx.font = '600 22px Georgia, "Times New Roman", serif';
+            ctx.fillText(`LEVEL ${this._level} COMPLETE — ${this._levelConfig.title.toUpperCase()}`, cx, y);
+        } else if (this._tempo.isOnTarget) {
+            ctx.fillStyle = "#7ee0a8";
+            ctx.font = '500 16px system-ui, -apple-system, "Segoe UI", sans-serif';
+            ctx.fillText("Cadence Synchronized — Hold steady to charge the escapement", cx, y);
+        } else {
+            const diff = this._tempo.currentBpm - this._tempo.targetBpm;
+            const hint = diff > 0
+                ? "Too fast — slide weights down (D / Right) to slow cadence"
+                : "Too slow — slide weights up (A / Left) to speed up cadence";
+            ctx.fillStyle = "rgba(244, 239, 230, 0.78)";
+            ctx.font = '15px system-ui, -apple-system, "Segoe UI", sans-serif';
+            ctx.fillText(`${this._levelConfig.objective}  •  ${hint}`, cx, y);
+        }
+
+        ctx.restore();
     }
 
     _drawCaseBackground(ctx, width, height, cx, cy) {
