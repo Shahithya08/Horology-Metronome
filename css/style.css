@@ -385,3 +385,9 @@ body {
     border: 1px solid rgba(197, 155, 67, 0.25);
     border-radius: 8px;
 }
+
+.victory-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}

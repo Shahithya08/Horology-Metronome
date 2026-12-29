@@ -63,6 +63,8 @@ export class GameScene extends BaseScene {
         this._victoryTime = document.getElementById("victory-time");
         this._victoryScore = document.getElementById("victory-score");
         this._continueBtn = document.getElementById("btn-continue");
+        this._restartBtn = document.getElementById("btn-restart");
+        this._onRestartClick = () => this._loadLevel(this._levelIndex);
         this._onContinueClick = () => {
             if (this._isFailed) {
                 this._loadLevel(this._levelIndex);
@@ -78,6 +80,7 @@ export class GameScene extends BaseScene {
         this._elapsed = 0;
         this._loadLevel(0);
         this._continueBtn?.addEventListener("click", this._onContinueClick);
+        this._restartBtn?.addEventListener("click", this._onRestartClick);
         const { eventBus } = this.game;
         this._unsubInput = [
             eventBus.on("input:pointerdown", (p) => this._pendulum.onPointerDown(p.x, p.y)),
@@ -126,6 +129,7 @@ export class GameScene extends BaseScene {
         for (const unsub of this._unsubInput) unsub();
         this._unsubInput = [];
         this._continueBtn?.removeEventListener("click", this._onContinueClick);
+        this._restartBtn?.removeEventListener("click", this._onRestartClick);
         if (this._victoryModal) this._victoryModal.hidden = true;
     }
 
