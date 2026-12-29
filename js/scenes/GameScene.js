@@ -4,6 +4,7 @@ import { MovingPlatform } from "../entities/MovingPlatform.js";
 import { EscapementMechanism } from "../entities/EscapementMechanism.js";
 import { GearTrain } from "../entities/GearTrain.js";
 import { MainspringHazard } from "../entities/MainspringHazard.js";
+import { ParticleSystem } from "../entities/ParticleSystem.js";
 import { TempoSystem } from "../systems/TempoSystem.js";
 import { LEVEL_1 } from "../levels/level1.js";
 import { LEVEL_2 } from "../levels/level2.js";
@@ -21,6 +22,7 @@ export class GameScene extends BaseScene {
         this._elapsed = 0;
 
         this._gearTrain = new GearTrain();
+        this._particles = new ParticleSystem(60);
         this._pendulum = new TwoNodePendulum({
             pivotX: 640,
             pivotY: 130,
@@ -132,9 +134,12 @@ export class GameScene extends BaseScene {
                 }
             }),
             eventBus.on("input:keyup", (k) => this._pendulum.onKeyUp(k.code)),
-            eventBus.on("tempo:beat", () => {
+            eventBus.on("tempo:beat", (data) => {
                 this._platform.onBeat();
                 this._escapement.onBeat();
+                if (data?.isOnTarget) {
+                    this._particles.emit(640, 130, 4, "#7ee0a8");
+                }
             }),
         ];
     }
@@ -201,6 +206,7 @@ export class GameScene extends BaseScene {
         this._tempo.update(dt, this._pendulum.getCurrentBpm());
         this._gearTrain.update(dt, this._tempo.currentBpm, this._tempo.isOnTarget);
         this._platform.update(dt, this._tempo.targetBpm, this._tempo.isOnTarget);
+        this._particles.update(dt);
 
         if (this._levelConfig.puzzleRings) {
             this._updateCoupledRings(dt);
@@ -279,6 +285,7 @@ export class GameScene extends BaseScene {
         }
         this._pendulum.render(ctx);
         this._platform.render(ctx);
+        this._particles.render(ctx);
         this._drawGuidance(ctx, cx, virtualHeight);
     }
 
