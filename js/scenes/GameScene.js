@@ -43,6 +43,8 @@ export class GameScene extends BaseScene {
         this._isComplete = false;
         this._completeTimer = 0;
         this._levelTime = 0;
+        this._ringAngles = [0, 0];
+        this._ringVelocities = [0, 0];
         this._unsubInput = [];
 
         this._victoryModal = document.getElementById("victory-modal");
@@ -123,6 +125,10 @@ export class GameScene extends BaseScene {
         this._gearTrain.update(dt, this._tempo.currentBpm, this._tempo.isOnTarget);
         this._platform.update(dt, this._tempo.targetBpm, this._tempo.isOnTarget);
 
+        if (this._levelConfig.puzzleRings) {
+            this._updateCoupledRings(dt);
+        }
+
         if (!this._isComplete) {
             this._levelTime += dt;
         }
@@ -189,20 +195,40 @@ export class GameScene extends BaseScene {
         }
     }
 
+    _updateCoupledRings(dt) {
+        // Inner ring driven by pendulum cadence; outer ring coupled via inverse gear ratio
+        const cadenceFactor = this._tempo.currentBpm / this._tempo.targetBpm;
+        const targetVel1 = this._tempo.isOnTarget ? 0 : 0.42 * cadenceFactor;
+        const targetVel2 = -targetVel1 * 0.75;
+
+        const damp = 1 - Math.exp(-6 * dt);
+        this._ringVelocities[0] += (targetVel1 - this._ringVelocities[0]) * damp;
+        this._ringVelocities[1] += (targetVel2 - this._ringVelocities[1]) * damp;
+
+        if (this._tempo.isOnTarget) {
+            // Smoothly phase-lock both rings to aligned harmonic zero
+            this._ringAngles[0] += (0 - this._ringAngles[0]) * damp;
+            this._ringAngles[1] += (0 - this._ringAngles[1]) * damp;
+        } else {
+            this._ringAngles[0] = (this._ringAngles[0] + this._ringVelocities[0] * dt) % (Math.PI * 2);
+            this._ringAngles[1] = (this._ringAngles[1] + this._ringVelocities[1] * dt) % (Math.PI * 2);
+        }
+    }
+
     _drawPuzzleRings(ctx, cx, cy) {
         const isLocked = this._tempo.isOnTarget;
         const ringColor = isLocked
-            ? "rgba(126, 224, 168, 0.48)"
-            : "rgba(197, 155, 67, 0.32)";
+            ? "rgba(126, 224, 168, 0.52)"
+            : "rgba(197, 155, 67, 0.34)";
 
         const rings = [
-            { radius: 248, speed: 0.28, segments: 4 },
-            { radius: 274, speed: -0.2, segments: 6 },
+            { radius: 248, angle: this._ringAngles[0], segments: 4 },
+            { radius: 274, angle: this._ringAngles[1], segments: 6 },
         ];
 
         ctx.save();
         for (const ring of rings) {
-            const baseAngle = isLocked ? 0 : this._elapsed * ring.speed;
+            const baseAngle = ring.angle;
             const segArc = (Math.PI * 2) / ring.segments;
 
             ctx.strokeStyle = ringColor;
