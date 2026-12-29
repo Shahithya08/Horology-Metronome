@@ -42,8 +42,12 @@ export class GameScene extends BaseScene {
         });
         this._level = this._levelConfig.level;
         this._isComplete = false;
+        this._isFailed = false;
         this._completeTimer = 0;
         this._levelTime = 0;
+        this._timeRemaining = 0;
+        this._hazardHits = 0;
+        this._hazardCooldown = 0;
         this._ringAngles = [0, 0];
         this._ringVelocities = [0, 0];
         this._hazards = [
@@ -60,7 +64,9 @@ export class GameScene extends BaseScene {
         this._victoryScore = document.getElementById("victory-score");
         this._continueBtn = document.getElementById("btn-continue");
         this._onContinueClick = () => {
-            if (this._levelIndex < LEVELS.length - 1) {
+            if (this._isFailed) {
+                this._loadLevel(this._levelIndex);
+            } else if (this._levelIndex < LEVELS.length - 1) {
                 this._loadLevel(this._levelIndex + 1);
             } else {
                 this._loadLevel(0);
@@ -91,8 +97,12 @@ export class GameScene extends BaseScene {
         this._levelConfig = LEVELS[this._levelIndex];
         this._level = this._levelConfig.level;
         this._isComplete = false;
+        this._isFailed = false;
         this._completeTimer = 0;
         this._levelTime = 0;
+        this._timeRemaining = this._levelConfig.timeLimit || 0;
+        this._hazardHits = 0;
+        this._hazardCooldown = 0;
         if (this._victoryModal) this._victoryModal.hidden = true;
 
         this._tempo.setTargetBpm(this._levelConfig.targetBpm);
@@ -133,19 +143,44 @@ export class GameScene extends BaseScene {
         if (this._levelConfig.puzzleRings) {
             this._updateCoupledRings(dt);
         }
-        if (this._levelConfig.hazards && !this._isComplete) {
+        if (this._levelConfig.hazards && !this._isComplete && !this._isFailed) {
+            if (this._hazardCooldown > 0) {
+                this._hazardCooldown = Math.max(0, this._hazardCooldown - dt);
+            }
             for (const hazard of this._hazards) {
                 if (hazard.update(dt, this._pendulum)) {
                     this._tempo.syncProgress = Math.max(0, this._tempo.syncProgress - dt * 0.45);
+                    if (this._hazardCooldown <= 0) {
+                        this._hazardHits += 1;
+                        this._hazardCooldown = 1.1;
+                        if (this._levelConfig.maxHazardHits && this._hazardHits >= this._levelConfig.maxHazardHits) {
+                            this._triggerFail("Mainspring overloaded — too many hazard hits.");
+                        }
+                    }
                 }
             }
         }
 
-        if (!this._isComplete) {
+        if (!this._isComplete && !this._isFailed) {
             this._levelTime += dt;
+
+            // Shifting target tempo for Level 2
+            if (this._levelConfig.tempoShift) {
+                const { bpmA, bpmB, interval } = this._levelConfig.tempoShift;
+                const phase = Math.floor(this._levelTime / interval) % 2;
+                this._tempo.setTargetBpm(phase === 0 ? bpmA : bpmB);
+            }
+
+            // Countdown timer
+            if (this._levelConfig.timeLimit) {
+                this._timeRemaining = Math.max(0, this._timeRemaining - dt);
+                if (this._timeRemaining <= 0) {
+                    this._triggerFail("Time expired before synchronization.");
+                }
+            }
         }
 
-        if (!this._isComplete && this._tempo.syncProgress >= 1) {
+        if (!this._isComplete && !this._isFailed && this._tempo.syncProgress >= 1) {
             this._isComplete = true;
             this._completeTimer = 0;
             this._showVictoryModal();
@@ -185,6 +220,17 @@ export class GameScene extends BaseScene {
         this._pendulum.render(ctx);
         this._platform.render(ctx);
         this._drawGuidance(ctx, cx, virtualHeight);
+    }
+
+    _triggerFail(reason) {
+        this._isFailed = true;
+        if (this._victoryTitle) this._victoryTitle.textContent = "Synchronization Lost";
+        if (this._victoryMessage) this._victoryMessage.textContent = reason;
+        if (this._victoryBpm) this._victoryBpm.textContent = `${this._tempo.targetBpm} BPM`;
+        if (this._victoryTime) this._victoryTime.textContent = `${this._levelTime.toFixed(1)}s`;
+        if (this._victoryScore) this._victoryScore.textContent = "0";
+        if (this._continueBtn) this._continueBtn.textContent = "Retry";
+        if (this._victoryModal) this._victoryModal.hidden = false;
     }
 
     _showVictoryModal() {
@@ -288,7 +334,10 @@ export class GameScene extends BaseScene {
                 : "Too slow — slide weights up (A / Left) to speed up cadence";
             ctx.fillStyle = "rgba(244, 239, 230, 0.78)";
             ctx.font = '15px system-ui, -apple-system, "Segoe UI", sans-serif';
-            ctx.fillText(`${this._levelConfig.objective}  •  ${hint}`, cx, y);
+            const status = this._levelConfig.timeLimit
+                ? `  •  Time: ${this._timeRemaining.toFixed(0)}s  |  Hits: ${this._hazardHits}/${this._levelConfig.maxHazardHits}`
+                : "";
+            ctx.fillText(`${hint}${status}`, cx, y);
         }
 
         ctx.restore();
