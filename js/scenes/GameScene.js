@@ -1,6 +1,7 @@
 import { BaseScene } from "./BaseScene.js";
 import { TwoNodePendulum } from "../entities/TwoNodePendulum.js";
 import { MovingPlatform } from "../entities/MovingPlatform.js";
+import { EscapementMechanism } from "../entities/EscapementMechanism.js";
 import { TempoSystem } from "../systems/TempoSystem.js";
 
 /**
@@ -26,6 +27,10 @@ export class GameScene extends BaseScene {
             length1: 155,
             length2: 155,
         });
+        this._escapement = new EscapementMechanism({
+            pivotX: 640,
+            pivotY: 130,
+        });
         this._platform = new MovingPlatform({
             centerX: 640,
             y: 535,
@@ -48,7 +53,10 @@ export class GameScene extends BaseScene {
             eventBus.on("input:pointerup", () => this._pendulum.onPointerUp()),
             eventBus.on("input:keydown", (k) => this._pendulum.onKeyDown(k.code)),
             eventBus.on("input:keyup", (k) => this._pendulum.onKeyUp(k.code)),
-            eventBus.on("tempo:beat", () => this._platform.onBeat()),
+            eventBus.on("tempo:beat", () => {
+                this._platform.onBeat();
+                this._escapement.onBeat();
+            }),
         ];
         eventBus.emit("hud:update", {
             level: this._level,
@@ -69,6 +77,7 @@ export class GameScene extends BaseScene {
     update(dt) {
         this._elapsed += dt;
         this._pendulum.update(dt);
+        this._escapement.update(dt, this._pendulum.angle1);
         this._tempo.update(dt, this._pendulum.getCurrentBpm());
         this._platform.update(dt, this._tempo.targetBpm, this._tempo.isOnTarget);
 
@@ -102,6 +111,7 @@ export class GameScene extends BaseScene {
             );
         }
 
+        this._escapement.render(ctx);
         this._pendulum.render(ctx);
         this._platform.render(ctx);
     }
