@@ -509,3 +509,52 @@ body {
     border-color: rgba(126, 224, 168, 0.6);
     color: #7ee0a8;
 }
+
+/* Responsive: Tablet & Mobile */
+@media (max-width: 900px) {
+    .hud-panel {
+        min-width: 76px;
+        padding: 6px 10px;
+    }
+
+    .hud-panel-progress {
+        min-width: 112px;
+    }
+}
+
+@media (max-width: 600px) {
+    .ui-overlay {
+        padding: 10px;
+    }
+
+    .hud-top {
+        gap: 8px;
+    }
+
+    .hud-group {
+        gap: 6px;
+    }
+
+    .hud-panel {
+        min-width: 64px;
+        padding: 5px 8px;
+    }
+
+    .hud-panel-progress {
+        min-width: 96px;
+    }
+
+    .btn-icon {
+        width: 44px;
+        height: 44px;
+    }
+
+    .victory-stats {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+
+    .victory-actions {
+        grid-template-columns: 1fr;
+    }
+}
